@@ -48,9 +48,18 @@ export function DeployDialog({ open, onOpenChange, sources, onManageEnvironments
   // Preview is optional: Deploy is allowed whenever an environment is selected
   // and we are idle. If a preview WAS run and surfaced blocking errors, block
   // Deploy; otherwise the server-side planner still enforces the same check.
-  const canDeploy = !!envId && !busy && !(plan && plan.blockingErrors.length > 0);
+  //
+  // A finished run disarms Deploy: re-running the same deploy right away only
+  // finds everything already on the target and replaces the real result with
+  // an all-skipped one. Changing the environment or strategy, running a
+  // Preview, or reopening the dialog clears `progress` and re-arms it.
+  const deployed = progress?.kind === 'done';
+  const canDeploy = !!envId && !busy && !deployed && !(plan && plan.blockingErrors.length > 0);
 
   const onDeploy = async () => {
+    // Synchronous re-entrancy guard: `busy` is state, so a second activation
+    // dispatched before the re-render would otherwise start a second install.
+    if (abortRef.current) return;
     setBusy(true); setError(''); setProgress(null);
     const ac = new AbortController(); abortRef.current = ac;
     try {

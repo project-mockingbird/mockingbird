@@ -77,5 +77,20 @@ export async function executeInstall(
     emit({ kind: 'progress', completed, total, message: `Installing ${completed} of ${total} items` });
   }
 
-  return emit({ kind: 'done', completed, total, message: `Installed ${completed} of ${total} item(s)` });
+  return emit({ kind: 'done', completed, total, message: formatDoneMessage(completed, total, plan.summary.skip) });
+}
+
+/**
+ * Terminal message for a successful run. `total` counts only the items that
+ * needed a write, so a run where everything already exists must say so
+ * instead of reading as a failed "0 of 0".
+ */
+function formatDoneMessage(completed: number, total: number, skipped: number): string {
+  if (total === 0) {
+    return skipped > 0
+      ? `Nothing to install: all ${skipped} item(s) already exist on the target`
+      : 'Nothing to install: no items in the selection';
+  }
+  const installed = `Installed ${completed} of ${total} item(s)`;
+  return skipped > 0 ? `${installed}; skipped ${skipped} already on the target` : installed;
 }

@@ -80,6 +80,27 @@ describe('executeInstall', () => {
     expect(final.completed).toBe(2);
   });
 
+  it('reports "nothing to install" (not "0 of 0") when every item already exists', async () => {
+    const client = fakeClient(new Set(['a', 'b']));
+    const final = await executeInstall(engine, sources, 'keepExisting', client);
+    expect(client.executeSerializationCommands).not.toHaveBeenCalled();
+    expect(final.kind).toBe('done');
+    expect(final.total).toBe(0);
+    expect(final.message).toBe('Nothing to install: all 2 item(s) already exist on the target');
+  });
+
+  it('reports the skipped count alongside the installed count on a partial run', async () => {
+    const client = fakeClient(new Set(['a']));
+    const final = await executeInstall(engine, sources, 'keepExisting', client);
+    expect(final.kind).toBe('done');
+    expect(final.message).toBe('Installed 1 of 1 item(s); skipped 1 already on the target');
+  });
+
+  it('keeps the plain installed message when nothing was skipped', async () => {
+    const final = await executeInstall(engine, sources, 'skip', fakeClient());
+    expect(final.message).toBe('Installed 2 of 2 item(s)');
+  });
+
   it('overwrite builds a diff-based UPDATE command (target-only field -> RESET_FIELD)', async () => {
     const target = { id: 'a', templateId: 'tpl', sharedFields: [{ fieldId: 'title', value: 'OLD' }], unversionedFields: [], versions: [] };
     const sent: any[] = [];
